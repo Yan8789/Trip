@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Trip - 行李與購物助手</title>
+    <title>Trip</title>
     
     <!-- Firebase SDK (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -34,7 +34,6 @@
     </script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
@@ -63,20 +62,32 @@
     <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
         <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <button id="header-icon-btn" onclick="openIconModal()" class="w-12 h-12 rounded-xl bg-brand-500 text-white flex items-center justify-center shadow-md shadow-brand-500/20 transition hover:bg-brand-600 active:scale-95" title="點擊更換圖示">
-                    <i id="header-icon" data-lucide="luggage" class="w-7 h-7"></i>
-                </button>
+                <!-- 自訂 Icon 區塊 -->
+                <div class="relative">
+                    <button onclick="toggleIconMenu()" class="w-12 h-12 rounded-xl bg-brand-500 text-white flex items-center justify-center shadow-md shadow-brand-500/20 hover:bg-brand-600 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+                        <i id="header-icon" data-lucide="luggage" class="w-7 h-7"></i>
+                    </button>
+                    <!-- Icon 選單 -->
+                    <div id="icon-menu" class="absolute top-14 left-0 bg-white border border-slate-200 rounded-xl shadow-xl p-2 hidden grid-cols-4 gap-2 z-50 w-48">
+                        <button onclick="changeHeaderIcon('luggage')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="luggage" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('plane')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="plane" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('plane-takeoff')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="plane-takeoff" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('map')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="map" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('compass')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="compass" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('palmtree')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="palmtree" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('train')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="train" class="w-5 h-5"></i></button>
+                        <button onclick="changeHeaderIcon('shopping-bag')" class="p-2 hover:bg-brand-50 rounded-lg text-slate-600 hover:text-brand-600 flex items-center justify-center transition"><i data-lucide="shopping-bag" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
                 <div>
                     <h1 class="font-bold text-xl text-slate-800 leading-tight tracking-wide">Trip</h1>
                 </div>
             </div>
             
             <div class="flex items-center gap-2 sm:gap-3">
-                <!-- 狀態連線按鈕 -->
                 <button id="auth-btn" onclick="toggleAuth()" class="text-sm sm:text-base text-rose-500 flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 transition font-bold shadow-sm">
                     <i data-lucide="cloud" class="w-4 h-4"></i> <span id="auth-text" class="hidden sm:inline">未連線</span>
                 </button>
-
                 <button onclick="openResetModal()" class="text-sm sm:text-base text-slate-400 hover:text-red-500 flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg hover:bg-slate-100 transition font-medium">
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 重置
                 </button>
@@ -154,7 +165,7 @@
         <section id="tab-shopping" class="space-y-4 hidden">
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
                 <div>
-                    <h3 class="font-bold text-slate-800 text-base">購物清單</h3>
+                    <h3 class="font-bold text-slate-800 text-base">出國購物清單</h3>
                     <p class="text-sm text-slate-500">拍照比價不漏買</p>
                 </div>
                 <button onclick="openShoppingModal()" class="bg-brand-500 hover:bg-brand-600 text-white font-bold px-4 py-2.5 rounded-xl text-sm sm:text-base flex items-center gap-1.5 shadow-sm active:scale-95 transition">
@@ -168,67 +179,24 @@
                 <p class="text-sm text-slate-400 mt-1">點擊「新增商品」來加入心儀物品與照片吧！</p>
             </div>
         </section>
-
     </main>
 
-    <!-- Modal: Add/Edit Shopping Item -->
-    <div id="shopping-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+    <!-- Modal: Edit Packing Item -->
+    <div id="edit-packing-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200">
         <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-xl transform translate-y-full sm:translate-y-0 transition-transform duration-200 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 id="shopping-modal-title" class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                    <i data-lucide="shopping-bag" class="w-6 h-6 text-brand-500"></i> 新增想買商品
-                </h3>
-                <button onclick="closeShoppingModal()" class="text-slate-400 hover:text-slate-600 p-1 bg-slate-100 hover:bg-slate-200 rounded-full transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <form onsubmit="handleSaveShopping(event)" class="space-y-4">
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">商品名稱 *</label>
-                    <input type="text" id="shop-title" required placeholder="例：合利他命 EX Plus / 保濕面膜" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">備註 / 規格 / 數量 / 價格</label>
-                    <textarea id="shop-note" rows="2" placeholder="例：270錠裝，藥妝店比價，預算約 ¥6000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">商品圖片</label>
-                    <div class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50">
-                        <input type="file" id="shop-image-input" accept="image/*" onchange="handleImageSelect(event)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
-                        <div id="image-preview-container" class="hidden">
-                            <img id="image-preview" class="max-h-40 mx-auto rounded-lg object-contain mb-2 shadow-sm">
-                            <span class="text-sm text-brand-600 font-bold bg-brand-50 px-3 py-1 rounded-full">點擊更換照片</span>
-                        </div>
-                        <div id="image-upload-prompt" class="py-4 space-y-2">
-                            <i data-lucide="camera" class="w-10 h-10 text-slate-400 mx-auto"></i>
-                            <p class="text-sm text-slate-600 font-bold">上傳或拍下商品照片</p>
-                            <p class="text-xs text-slate-400 font-medium">系統將為您自動壓縮，無痕同步雲端</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="pt-2 flex gap-3">
-                    <button type="button" onclick="closeShoppingModal()" class="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 text-base font-bold hover:bg-slate-50 transition">取消</button>
-                    <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-base font-bold shadow-sm transition">儲存商品</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: Edit Packing Item -->
-    <div id="packing-edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
-        <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl transform scale-95 transition-transform duration-200 space-y-5">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                    <i data-lucide="edit-2" class="w-5 h-5 text-brand-500"></i> 編輯行李項目
+                    <i data-lucide="edit-3" class="w-6 h-6 text-brand-500"></i> 編輯行李
                 </h3>
                 <button onclick="closeEditPackingModal()" class="text-slate-400 hover:text-slate-600 p-1 bg-slate-100 hover:bg-slate-200 rounded-full transition">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <form onsubmit="handleSaveEditPacking(event)" class="space-y-4">
+            <form onsubmit="handleEditPackingSubmit(event)" class="space-y-4">
+                <input type="hidden" id="edit-packing-id">
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-1.5">物品名稱 *</label>
-                    <input type="text" id="edit-packing-input" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <input type="text" id="edit-packing-title" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500">
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-1.5">分類</label>
@@ -242,7 +210,51 @@
                 </div>
                 <div class="pt-2 flex gap-3">
                     <button type="button" onclick="closeEditPackingModal()" class="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 text-base font-bold hover:bg-slate-50 transition">取消</button>
-                    <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-base font-bold shadow-sm transition">儲存變更</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-base font-bold shadow-sm transition">儲存修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit Shopping Item -->
+    <div id="shopping-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-xl transform translate-y-full sm:translate-y-0 transition-transform duration-200 space-y-5 max-h-[90vh] overflow-y-auto hide-scrollbar">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 sticky top-0 bg-white z-10">
+                <h3 id="shopping-modal-title" class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-6 h-6 text-brand-500"></i> 新增商品
+                </h3>
+                <button onclick="closeShoppingModal()" class="text-slate-400 hover:text-slate-600 p-1 bg-slate-100 hover:bg-slate-200 rounded-full transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleShoppingSubmit(event)" class="space-y-4">
+                <input type="hidden" id="shop-id"> <!-- 隱藏欄位，用於判斷是新增還是編輯 -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">商品名稱 *</label>
+                    <input type="text" id="shop-title" required placeholder="例：合利他命 EX Plus / 保濕面膜" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">備註 / 規格 / 數量 / 價格</label>
+                    <textarea id="shop-note" rows="2" placeholder="例：270錠裝，藥妝店比價，預算約 ¥6000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">商品圖片 (自動高畫質壓縮)</label>
+                    <div class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50">
+                        <input type="file" id="shop-image-input" accept="image/*" onchange="handleImageSelect(event)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10">
+                        <div id="image-preview-container" class="hidden relative z-0">
+                            <img id="image-preview" class="max-h-40 mx-auto rounded-lg object-contain mb-2 shadow-sm">
+                            <span class="text-sm text-brand-600 font-bold bg-brand-50 px-3 py-1 rounded-full relative z-0 pointer-events-none">點擊更換照片</span>
+                        </div>
+                        <div id="image-upload-prompt" class="py-4 space-y-2 relative z-0">
+                            <i data-lucide="camera" class="w-10 h-10 text-slate-400 mx-auto"></i>
+                            <p class="text-sm text-slate-600 font-bold">上傳或拍下商品照片</p>
+                            <p class="text-xs text-slate-400 font-medium">系統將為您壓縮，無痕同步雲端</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="closeShoppingModal()" class="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 text-base font-bold hover:bg-slate-50 transition">取消</button>
+                    <button type="submit" id="shop-submit-btn" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-base font-bold shadow-sm transition">儲存商品</button>
                 </div>
             </form>
         </div>
@@ -272,40 +284,12 @@
 
     <!-- Modal: ImageViewer -->
     <div id="image-modal" class="fixed inset-0 bg-black/95 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200" onclick="closeImageModal()">
-        <div class="relative max-w-xl w-full">
-            <button onclick="closeImageModal()" class="absolute -top-12 right-0 text-white/80 hover:text-white p-2 bg-white/10 hover:bg-white/20 rounded-full transition">
+        <div class="relative max-w-xl w-full flex flex-col items-center">
+            <button onclick="closeImageModal()" class="absolute -top-12 right-0 text-white/80 hover:text-white p-2 bg-white/10 hover:bg-white/20 rounded-full transition z-50">
                 <i data-lucide="x" class="w-6 h-6"></i>
             </button>
             <img id="modal-img" class="w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl bg-black/50">
             <p id="modal-img-title" class="text-center text-white font-bold mt-4 text-base"></p>
-        </div>
-    </div>
-
-    <!-- Modal: Select Header Icon -->
-    <div id="icon-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200">
-        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-xl transform translate-y-full sm:translate-y-0 transition-transform duration-200 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                    <i data-lucide="shapes" class="w-6 h-6 text-brand-500"></i> 選擇圖示
-                </h3>
-                <button onclick="closeIconModal()" class="text-slate-400 hover:text-slate-600 p-1 bg-slate-100 hover:bg-slate-200 rounded-full transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <div class="grid grid-cols-4 gap-3 py-2 max-h-60 overflow-y-auto">
-                <button onclick="setHeaderIcon('luggage')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="luggage" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('plane-takeoff')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="plane-takeoff" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('shopping-bag')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="shopping-bag" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('map')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="map" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('camera')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="camera" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('ticket')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="ticket" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('coffee')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="coffee" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('utensils')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="utensils" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('tent')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="tent" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('sun')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="sun" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('train')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="train" class="w-6 h-6"></i></button>
-                <button onclick="setHeaderIcon('ship')" class="p-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex justify-center items-center transition"><i data-lucide="ship" class="w-6 h-6"></i></button>
-            </div>
         </div>
     </div>
 
@@ -316,15 +300,15 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'travel_assistant_data_v6';
+        const STORAGE_KEY = 'trip_assistant_data_v1';
         
-        // Removed expenses and coupons from default state
-        let appData = { packing: [], shopping: [] }; 
+        let appData = { 
+            packing: [], 
+            shopping: [],
+            appIcon: 'luggage' // 預設圖示
+        };
         let currentFilter = 'all';
         let tempBase64Image = '';
-        let editingShoppingId = null;
-        let editingPackingId = null;
-        let currentHeaderIcon = 'luggage'; // Default icon
 
         // 🟢 Firebase 雲端設定區塊
         const firebaseConfig = {
@@ -389,7 +373,7 @@
             }
         }
 
-        // 🌟 雲端讀取：文字與圖片分開讀取，打破 1MB 限制
+        // 🌟 雲端讀取
         async function loadDataFromCloud() {
             if (!isFirebaseReady || !currentUser) return;
             
@@ -417,15 +401,12 @@
 
                     appData = {
                         packing: cloudData.packing || [],
-                        shopping: loadedShopping
+                        shopping: loadedShopping,
+                        appIcon: cloudData.appIcon || 'luggage'
                     };
                     
-                    if (cloudData.headerIcon) {
-                        currentHeaderIcon = cloudData.headerIcon;
-                        updateHeaderIconDisplay();
-                    }
-
                     await localforage.setItem(STORAGE_KEY, appData);
+                    applyAppIcon();
                     renderAll();
                     showToast('已成功載入專屬雲端紀錄');
                 } else {
@@ -460,7 +441,18 @@
         document.addEventListener('DOMContentLoaded', async () => {
             await loadData();
             safeCreateIcons();
+            applyAppIcon();
             renderAll();
+            
+            // 點擊外部關閉選單
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('icon-menu');
+                const btn = document.getElementById('header-icon').parentElement;
+                if (!menu.contains(e.target) && !btn.contains(e.target)) {
+                    menu.classList.add('hidden');
+                    menu.classList.remove('grid');
+                }
+            });
         });
 
         async function loadData() {
@@ -469,12 +461,9 @@
                 if (stored) {
                     appData = { 
                         packing: stored.packing || [], 
-                        shopping: stored.shopping || []
+                        shopping: stored.shopping || [],
+                        appIcon: stored.appIcon || 'luggage'
                     };
-                    if (stored.headerIcon) {
-                        currentHeaderIcon = stored.headerIcon;
-                        updateHeaderIconDisplay();
-                    }
                 } else {
                     appData.packing = DEFAULT_PRESETS.slice(0, 6).map((item, idx) => ({
                         id: 'p_' + Date.now() + '_' + idx, text: item.text, category: item.category, completed: false
@@ -490,14 +479,13 @@
         async function saveData() {
             renderAll(); 
             try {
-                const dataToStore = { ...appData, headerIcon: currentHeaderIcon };
-                await localforage.setItem(STORAGE_KEY, dataToStore);
+                await localforage.setItem(STORAGE_KEY, appData);
                 
                 if (isFirebaseReady && currentUser) {
                     const cloudData = {
                         packing: appData.packing,
                         shopping: appData.shopping.map(item => ({...item})),
-                        headerIcon: currentHeaderIcon
+                        appIcon: appData.appIcon
                     };
 
                     const imagesToSave = [];
@@ -555,6 +543,35 @@
             if (shoppingEl) shoppingEl.textContent = appData.shopping.length;
         }
 
+        // --- Header Icon 功能 ---
+        function toggleIconMenu() {
+            const menu = document.getElementById('icon-menu');
+            if (menu.classList.contains('hidden')) {
+                menu.classList.remove('hidden');
+                menu.classList.add('grid');
+            } else {
+                menu.classList.add('hidden');
+                menu.classList.remove('grid');
+            }
+        }
+
+        function changeHeaderIcon(iconName) {
+            appData.appIcon = iconName;
+            applyAppIcon();
+            toggleIconMenu();
+            saveData(); // 儲存包含 Icon 的變更到本地與雲端
+            showToast('已更新圖示');
+        }
+
+        function applyAppIcon() {
+            const iconEl = document.getElementById('header-icon');
+            if (iconEl) {
+                iconEl.setAttribute('data-lucide', appData.appIcon);
+                safeCreateIcons();
+            }
+        }
+
+
         // --- 行李系統 ---
         function handleAddPacking(e) {
             e.preventDefault();
@@ -577,41 +594,41 @@
         function deletePackingItem(id) {
             appData.packing = appData.packing.filter(i => i.id !== id); saveData(); showToast('已刪除項目');
         }
-
+        
+        // 編輯行李功能
         function openEditPackingModal(id) {
             const item = appData.packing.find(i => i.id === id);
-            if(!item) return;
+            if (!item) return;
             
-            editingPackingId = id;
-            document.getElementById('edit-packing-input').value = item.text;
-            document.getElementById('edit-packing-category').value = item.category;
+            document.getElementById('edit-packing-id').value = item.id;
+            document.getElementById('edit-packing-title').value = item.text;
+            document.getElementById('edit-packing-category').value = item.category || '其他';
             
-            const modal = document.getElementById('packing-edit-modal');
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            modal.children[0].classList.remove('scale-95');
-            modal.children[0].classList.add('scale-100');
+            document.getElementById('edit-packing-modal').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('edit-packing-modal').children[0].classList.remove('translate-y-full');
         }
-
+        
         function closeEditPackingModal() {
-            const modal = document.getElementById('packing-edit-modal');
-            modal.classList.add('opacity-0', 'pointer-events-none');
-            modal.children[0].classList.remove('scale-100');
-            modal.children[0].classList.add('scale-95');
-            editingPackingId = null;
+            document.getElementById('edit-packing-modal').classList.add('opacity-0', 'pointer-events-none');
+            document.getElementById('edit-packing-modal').children[0].classList.add('translate-y-full');
         }
-
-        function handleSaveEditPacking(e) {
+        
+        function handleEditPackingSubmit(e) {
             e.preventDefault();
-            if(!editingPackingId) return;
-
-            const item = appData.packing.find(i => i.id === editingPackingId);
-            if(item) {
-                item.text = document.getElementById('edit-packing-input').value.trim();
-                item.category = document.getElementById('edit-packing-category').value;
+            const id = document.getElementById('edit-packing-id').value;
+            const title = document.getElementById('edit-packing-title').value.trim();
+            const category = document.getElementById('edit-packing-category').value;
+            
+            if (!title) return;
+            
+            const idx = appData.packing.findIndex(i => i.id === id);
+            if (idx !== -1) {
+                appData.packing[idx].text = title;
+                appData.packing[idx].category = category;
                 saveData();
-                showToast('已更新行李項目');
+                closeEditPackingModal();
+                showToast('已修改行李項目');
             }
-            closeEditPackingModal();
         }
 
         function setPackingFilter(filter) {
@@ -698,13 +715,13 @@
                                 <div class="w-6 h-6 rounded-lg border-2 ${item.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center transition shrink-0">
                                     ${item.completed ? '<i data-lucide="check" class="w-4 h-4 text-white font-bold"></i>' : ''}
                                 </div>
-                                <span class="text-base text-slate-800 truncate ${item.completed ? 'line-through text-slate-500' : 'font-bold'}">${escapeHtml(item.text)}</span>
+                                <span class="text-base text-slate-800 truncate flex-1 ${item.completed ? 'line-through text-slate-500' : 'font-bold'}">${escapeHtml(item.text)}</span>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
-                                <button onclick="openEditPackingModal('${item.id}')" class="text-slate-300 hover:text-brand-500 hover:bg-brand-50 p-2 rounded-lg transition">
-                                    <i data-lucide="edit-2" class="w-5 h-5"></i>
+                                <button onclick="openEditPackingModal('${item.id}')" class="text-slate-400 hover:text-brand-500 hover:bg-brand-50 p-2 rounded-lg transition">
+                                    <i data-lucide="edit-3" class="w-5 h-5"></i>
                                 </button>
-                                <button onclick="deletePackingItem('${item.id}')" class="text-slate-300 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition">
+                                <button onclick="deletePackingItem('${item.id}')" class="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition">
                                     <i data-lucide="trash-2" class="w-5 h-5"></i>
                                 </button>
                             </div>
@@ -720,41 +737,48 @@
         }
 
         // --- 購物系統 ---
-        function openShoppingModal(id = null) {
-            editingShoppingId = id;
-            const modal = document.getElementById('shopping-modal');
+        function openShoppingModal(editId = null) {
+            document.getElementById('shopping-modal').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('shopping-modal').children[0].classList.remove('translate-y-full');
+            
             const titleEl = document.getElementById('shopping-modal-title');
-            const promptEl = document.getElementById('image-upload-prompt');
-            const previewContainer = document.getElementById('image-preview-container');
-            const previewImg = document.getElementById('image-preview');
-
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            modal.children[0].classList.remove('translate-y-full');
-
-            if (id) {
-                const item = appData.shopping.find(i => i.id === id);
-                titleEl.innerHTML = '<i data-lucide="edit-2" class="w-6 h-6 text-brand-500"></i> 編輯商品';
+            const submitBtn = document.getElementById('shop-submit-btn');
+            
+            if (editId) {
+                // 編輯模式
+                const item = appData.shopping.find(i => i.id === editId);
+                if (!item) return;
+                
+                titleEl.innerHTML = '<i data-lucide="edit-3" class="w-6 h-6 text-brand-500"></i> 編輯商品';
+                submitBtn.textContent = '儲存修改';
+                
+                document.getElementById('shop-id').value = item.id;
                 document.getElementById('shop-title').value = item.title;
                 document.getElementById('shop-note').value = item.note || '';
                 
-                if (item.image && item.image !== 'has_image') {
-                    tempBase64Image = item.image;
-                    previewImg.src = tempBase64Image;
-                    previewContainer.classList.remove('hidden');
-                    promptEl.classList.add('hidden');
+                tempBase64Image = item.image || '';
+                
+                if (item.image) {
+                    document.getElementById('image-preview').src = item.image;
+                    document.getElementById('image-preview-container').classList.remove('hidden');
+                    document.getElementById('image-upload-prompt').classList.add('hidden');
                 } else {
-                    tempBase64Image = '';
-                    previewContainer.classList.add('hidden');
-                    promptEl.classList.remove('hidden');
+                    document.getElementById('image-preview-container').classList.add('hidden');
+                    document.getElementById('image-upload-prompt').classList.remove('hidden');
                 }
             } else {
-                titleEl.innerHTML = '<i data-lucide="shopping-bag" class="w-6 h-6 text-brand-500"></i> 新增想買商品';
+                // 新增模式
+                titleEl.innerHTML = '<i data-lucide="shopping-bag" class="w-6 h-6 text-brand-500"></i> 新增商品';
+                submitBtn.textContent = '儲存商品';
+                
+                document.getElementById('shop-id').value = '';
                 document.getElementById('shop-title').value = '';
                 document.getElementById('shop-note').value = '';
-                document.getElementById('shop-image-input').value = '';
                 tempBase64Image = '';
-                previewContainer.classList.add('hidden');
-                promptEl.classList.remove('hidden');
+                
+                document.getElementById('image-preview-container').classList.add('hidden');
+                document.getElementById('image-upload-prompt').classList.remove('hidden');
+                document.getElementById('shop-image-input').value = '';
             }
             safeCreateIcons();
         }
@@ -762,9 +786,9 @@
         function closeShoppingModal() {
             document.getElementById('shopping-modal').classList.add('opacity-0', 'pointer-events-none');
             document.getElementById('shopping-modal').children[0].classList.add('translate-y-full');
-            editingShoppingId = null;
         }
 
+        // 🟢 修復照片模糊的問題
         function handleImageSelect(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -774,13 +798,17 @@
                 img.onload = function() {
                     const canvas = document.createElement('canvas');
                     let width = img.width, height = img.height;
-                    const maxDim = 400; 
+                    
+                    // 【畫質優化】將最大解析度限制提升到 1024 (原本是 400)
+                    const maxDim = 1024; 
                     if (width > height && width > maxDim) { height *= maxDim / width; width = maxDim; } 
                     else if (height > maxDim) { width *= maxDim / height; height = maxDim; }
+                    
                     canvas.width = width; canvas.height = height;
                     canvas.getContext('2d').drawImage(img, 0, 0, width, height);
                     
-                    tempBase64Image = canvas.toDataURL('image/jpeg', 0.6); 
+                    // 【畫質優化】將壓縮品質提升到 0.85 (原本是 0.6)
+                    tempBase64Image = canvas.toDataURL('image/jpeg', 0.85); 
                     
                     document.getElementById('image-preview').src = tempBase64Image;
                     document.getElementById('image-preview-container').classList.remove('hidden');
@@ -791,33 +819,37 @@
             reader.readAsDataURL(file);
         }
 
-        function handleSaveShopping(e) {
+        function handleShoppingSubmit(e) {
             e.preventDefault();
+            const idInput = document.getElementById('shop-id');
             const titleInput = document.getElementById('shop-title');
             const noteInput = document.getElementById('shop-note');
+            
+            const id = idInput.value;
             const title = titleInput.value.trim();
+            const note = noteInput.value.trim();
+            
             if (!title) return;
 
-            if (editingShoppingId) {
-                const item = appData.shopping.find(i => i.id === editingShoppingId);
-                if (item) {
-                    item.title = title;
-                    item.note = noteInput.value.trim();
-                    // Update image if a new one was selected, or if user clears it (not currently possible in this UI, but safe assignment)
-                    if (tempBase64Image !== undefined) {
-                        item.image = tempBase64Image;
-                    }
-                    showToast('已更新商品');
+            if (id) {
+                // 編輯現有商品
+                const idx = appData.shopping.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    appData.shopping[idx].title = title;
+                    appData.shopping[idx].note = note;
+                    appData.shopping[idx].image = tempBase64Image;
+                    showToast('已修改商品資訊');
                 }
             } else {
+                // 新增商品
                 appData.shopping.unshift({ 
                     id: 's_' + Date.now(), 
                     title: title, 
-                    note: noteInput.value.trim(), 
+                    note: note, 
                     image: tempBase64Image, 
                     purchased: false 
                 });
-                showToast('已新增商品');
+                showToast('已新增購物項目');
             }
             
             closeShoppingModal(); 
@@ -850,7 +882,7 @@
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition ${item.purchased ? 'opacity-60 bg-slate-50' : ''}">
                     <div>
                         <div class="relative w-full aspect-square bg-slate-100 overflow-hidden group">
-                            ${item.image && item.image !== 'has_image' ? `<img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover cursor-pointer hover:scale-105 transition duration-300" onclick="viewImage('${item.image}', '${escapeHtml(item.title)}')">` : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-300"><i data-lucide="image-off" class="w-10 h-10 mb-2"></i><span class="text-xs font-bold">無圖片</span></div>`}
+                            ${item.image ? `<img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover cursor-pointer hover:scale-105 transition duration-300" onclick="viewImage('${item.image}', '${escapeHtml(item.title)}')">` : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-300"><i data-lucide="image-off" class="w-10 h-10 mb-2"></i><span class="text-xs font-bold">無圖片</span></div>`}
                             ${item.purchased ? `<div class="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> 已購買</div>` : ''}
                         </div>
                         <div class="p-3.5">
@@ -858,18 +890,16 @@
                             ${item.note ? `<p class="text-sm text-slate-500 mt-1.5 line-clamp-3 whitespace-pre-line font-medium">${escapeHtml(item.note)}</p>` : ''}
                         </div>
                     </div>
-                    <div class="p-2.5 border-t border-slate-100 flex flex-col gap-2 bg-slate-50/50">
-                        <button onclick="toggleShoppingPurchased('${item.id}')" class="w-full text-sm px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 justify-center ${item.purchased ? 'bg-slate-200 text-slate-600 hover:bg-slate-300' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'} transition">
-                            <i data-lucide="${item.purchased ? 'rotate-ccw' : 'check'}" class="w-4 h-4"></i>${item.purchased ? '取消標記' : '標記已買'}
+                    <div class="p-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/50">
+                        <button onclick="toggleShoppingPurchased('${item.id}')" class="text-sm px-2 py-1.5 rounded-xl font-bold flex items-center gap-1 flex-1 justify-center ${item.purchased ? 'bg-slate-200 text-slate-600 hover:bg-slate-300' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'} transition">
+                            <i data-lucide="${item.purchased ? 'rotate-ccw' : 'check'}" class="w-4 h-4"></i>${item.purchased ? '取消標記' : '已買'}
                         </button>
-                        <div class="flex items-center gap-2 justify-end mt-1">
-                            <button onclick="openShoppingModal('${item.id}')" class="text-slate-400 hover:text-brand-500 hover:bg-brand-50 p-1.5 rounded-xl transition flex-1 flex justify-center items-center">
-                                <i data-lucide="edit-2" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="deleteShoppingItem('${item.id}')" class="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-xl transition flex-1 flex justify-center items-center">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                        <button onclick="openShoppingModal('${item.id}')" class="text-slate-500 hover:text-brand-500 hover:bg-brand-50 p-1.5 rounded-xl transition">
+                            <i data-lucide="edit-3" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="deleteShoppingItem('${item.id}')" class="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-xl transition">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
                     </div>
                 </div>
             `).join('');
@@ -889,43 +919,16 @@
         function executeReset() {
             const input = document.getElementById('reset-code-input');
             if (input && input.value === '0000') {
-                appData = { packing: [], shopping: [] };
-                currentHeaderIcon = 'luggage';
-                updateHeaderIconDisplay();
-                saveData(); closeResetModal(); showToast('已成功重置所有清單資料');
+                appData = { packing: [], shopping: [], appIcon: 'luggage' };
+                saveData(); 
+                applyAppIcon();
+                closeResetModal(); 
+                showToast('已成功重置所有清單資料');
             } else {
                 document.getElementById('reset-error-msg').classList.remove('hidden');
                 input.classList.add('border-rose-500', 'ring-rose-500');
                 input.focus();
                 setTimeout(() => input.classList.remove('border-rose-500', 'ring-rose-500'), 2000);
-            }
-        }
-
-        function openIconModal() {
-            const modal = document.getElementById('icon-modal');
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            modal.children[0].classList.remove('translate-y-full');
-        }
-
-        function closeIconModal() {
-            const modal = document.getElementById('icon-modal');
-            modal.classList.add('opacity-0', 'pointer-events-none');
-            modal.children[0].classList.add('translate-y-full');
-        }
-
-        function setHeaderIcon(iconName) {
-            currentHeaderIcon = iconName;
-            updateHeaderIconDisplay();
-            closeIconModal();
-            saveData();
-            showToast('已更新圖示');
-        }
-
-        function updateHeaderIconDisplay() {
-            const iconEl = document.getElementById('header-icon');
-            if (iconEl) {
-                iconEl.setAttribute('data-lucide', currentHeaderIcon);
-                safeCreateIcons();
             }
         }
 
