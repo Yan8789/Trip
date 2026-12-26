@@ -238,19 +238,17 @@
                     <textarea id="shop-note" rows="2" placeholder="例：270錠裝，藥妝店比價，預算約 ¥6000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                 </div>
                 <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">商品圖片 (自動高畫質壓縮)</label>
-                    <div class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50">
-                        <input type="file" id="shop-image-input" accept="image/*" onchange="handleImageSelect(event)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10">
-                        <div id="image-preview-container" class="hidden relative z-0">
-                            <img id="image-preview" class="max-h-40 mx-auto rounded-lg object-contain mb-2 shadow-sm">
-                            <span class="text-sm text-brand-600 font-bold bg-brand-50 px-3 py-1 rounded-full relative z-0 pointer-events-none">點擊更換照片</span>
-                        </div>
-                        <div id="image-upload-prompt" class="py-4 space-y-2 relative z-0">
-                            <i data-lucide="camera" class="w-10 h-10 text-slate-400 mx-auto"></i>
-                            <p class="text-sm text-slate-600 font-bold">上傳或拍下商品照片</p>
-                            <p class="text-xs text-slate-400 font-medium">系統將為您壓縮，無痕同步雲端</p>
-                        </div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-bold text-slate-700">商品圖片 (最多 2 張，自動高畫質壓縮)</label>
+                        <span id="image-count-badge" class="text-xs font-bold text-slate-400">0 / 2 張</span>
                     </div>
+                    <input type="file" id="shop-image-input" accept="image/*" multiple onchange="handleImageSelect(event)" class="hidden">
+                    <div id="image-upload-prompt" onclick="triggerImageUpload()" class="border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50 space-y-2">
+                        <i data-lucide="camera" class="w-10 h-10 text-slate-400 mx-auto"></i>
+                        <p class="text-sm text-slate-600 font-bold">上傳或拍下商品照片（可一次選 2 張）</p>
+                        <p class="text-xs text-slate-400 font-medium">系統將為您壓縮，無痕同步雲端</p>
+                    </div>
+                    <div id="image-preview-grid" class="hidden grid grid-cols-2 gap-3"></div>
                 </div>
                 <div class="pt-2 flex gap-3">
                     <button type="button" onclick="closeShoppingModal()" class="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 text-base font-bold hover:bg-slate-50 transition">取消</button>
@@ -284,12 +282,21 @@
 
     <!-- Modal: ImageViewer -->
     <div id="image-modal" class="fixed inset-0 bg-black/95 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200" onclick="closeImageModal()">
-        <div class="relative max-w-xl w-full flex flex-col items-center">
+        <div class="relative max-w-xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
             <button onclick="closeImageModal()" class="absolute -top-12 right-0 text-white/80 hover:text-white p-2 bg-white/10 hover:bg-white/20 rounded-full transition z-50">
                 <i data-lucide="x" class="w-6 h-6"></i>
             </button>
-            <img id="modal-img" class="w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl bg-black/50">
+            <div class="relative w-full flex items-center justify-center">
+                <button id="modal-prev-btn" onclick="stepViewerImage(-1)" class="hidden absolute left-2 z-20 text-white bg-black/50 hover:bg-black/80 p-2.5 rounded-full transition">
+                    <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                </button>
+                <img id="modal-img" class="w-full max-h-[75vh] object-contain rounded-2xl shadow-2xl bg-black/50 select-none">
+                <button id="modal-next-btn" onclick="stepViewerImage(1)" class="hidden absolute right-2 z-20 text-white bg-black/50 hover:bg-black/80 p-2.5 rounded-full transition">
+                    <i data-lucide="chevron-right" class="w-6 h-6"></i>
+                </button>
+            </div>
             <p id="modal-img-title" class="text-center text-white font-bold mt-4 text-base"></p>
+            <div id="modal-img-controls" class="hidden mt-3 flex items-center gap-2"></div>
         </div>
     </div>
 
@@ -308,7 +315,36 @@
             appIcon: 'luggage' // 預設圖示
         };
         let currentFilter = 'all';
-        let tempBase64Image = '';
+        const MAX_SHOPPING_IMAGES = 2;
+        let tempImages = [];
+        let isProcessingImages = false;
+        let viewerState = { images: [], index: 0, title: '' };
+
+        // 取得商品的所有圖片（相容舊版單圖 item.image 與新版多圖 item.images）
+        function getItemImages(item) {
+            if (!item) return [];
+            if (Array.isArray(item.images)) {
+                const valid = item.images.filter(img => typeof img === 'string' && img && !img.startsWith('has_image'));
+                if (valid.length > 0) return valid.slice(0, MAX_SHOPPING_IMAGES);
+            }
+            if (typeof item.image === 'string' && item.image && !item.image.startsWith('has_image')) {
+                return [item.image];
+            }
+            return [];
+        }
+
+        function normalizeShoppingItem(item) {
+            const images = getItemImages(item);
+            return {
+                ...item,
+                images,
+                image: images[0] || ''
+            };
+        }
+
+        function normalizeShoppingList(list) {
+            return Array.isArray(list) ? list.map(normalizeShoppingItem) : [];
+        }
 
         // 🟢 Firebase 雲端設定區塊
         const firebaseConfig = {
@@ -391,12 +427,32 @@
                         imageMap[d.id] = d.data().image;
                     });
 
-                    // 拼回購物清單
-                    const loadedShopping = cloudData.shopping || [];
-                    loadedShopping.forEach(item => {
-                        if (item.image === 'has_image' && imageMap[item.id]) {
-                            item.image = imageMap[item.id];
+                    // 拼回購物清單（相容舊版單圖 has_image 與新版雙圖 images 陣列）
+                    const loadedShopping = (cloudData.shopping || []).map(rawItem => {
+                        const item = { ...rawItem };
+                        const resolvedImages = [];
+
+                        if (Array.isArray(item.images) && item.images.length > 0) {
+                            item.images.slice(0, MAX_SHOPPING_IMAGES).forEach((entry, idx) => {
+                                if (entry === 'has_image' || entry === 'has_image_0') {
+                                    if (imageMap[item.id]) resolvedImages.push(imageMap[item.id]);
+                                } else if (typeof entry === 'string' && entry.startsWith('has_image_')) {
+                                    const suffix = entry.slice('has_image_'.length);
+                                    const docKey = `${item.id}_${suffix}`;
+                                    if (imageMap[docKey]) resolvedImages.push(imageMap[docKey]);
+                                } else if (typeof entry === 'string' && entry) {
+                                    resolvedImages.push(entry);
+                                }
+                            });
+                        } else if (item.image === 'has_image') {
+                            if (imageMap[item.id]) resolvedImages.push(imageMap[item.id]);
+                        } else if (typeof item.image === 'string' && item.image) {
+                            resolvedImages.push(item.image);
                         }
+
+                        item.images = resolvedImages.slice(0, MAX_SHOPPING_IMAGES);
+                        item.image = item.images[0] || '';
+                        return item;
                     });
 
                     appData = {
@@ -461,7 +517,7 @@
                 if (stored) {
                     appData = { 
                         packing: stored.packing || [], 
-                        shopping: stored.shopping || [],
+                        shopping: normalizeShoppingList(stored.shopping || []),
                         appIcon: stored.appIcon || 'luggage'
                     };
                 } else {
@@ -482,30 +538,61 @@
                 await localforage.setItem(STORAGE_KEY, appData);
                 
                 if (isFirebaseReady && currentUser) {
+                    const imagesToSave = [];
+                    const imagesToDelete = [];
+
+                    const cloudShopping = appData.shopping.map(rawItem => {
+                        const images = getItemImages(rawItem);
+                        const cloudItem = { ...rawItem };
+                        const cloudImagesField = [];
+
+                        images.forEach((img, idx) => {
+                            if (img.startsWith('data:image')) {
+                                const docId = idx === 0 ? cloudItem.id : `${cloudItem.id}_${idx}`;
+                                const marker = idx === 0 ? 'has_image' : `has_image_${idx}`;
+                                imagesToSave.push({ id: docId, image: img });
+                                cloudImagesField.push(marker);
+                            } else {
+                                cloudImagesField.push(img);
+                            }
+                        });
+
+                        // 清理不再使用的雲端圖片文件
+                        if (images.length === 0) {
+                            imagesToDelete.push(cloudItem.id, `${cloudItem.id}_1`);
+                        } else if (images.length === 1) {
+                            imagesToDelete.push(`${cloudItem.id}_1`);
+                        }
+
+                        cloudItem.images = cloudImagesField;
+                        cloudItem.image = cloudImagesField[0] || ''; // 保留單圖欄位以相容舊版
+                        return cloudItem;
+                    });
+
                     const cloudData = {
                         packing: appData.packing,
-                        shopping: appData.shopping.map(item => ({...item})),
+                        shopping: cloudShopping,
                         appIcon: appData.appIcon
                     };
-
-                    const imagesToSave = [];
-                    // 抽離購物圖片
-                    cloudData.shopping.forEach(item => {
-                        if (item.image && item.image.startsWith('data:image')) {
-                            imagesToSave.push({ id: item.id, image: item.image });
-                            item.image = 'has_image'; 
-                        }
-                    });
 
                     const userRef = firebase.firestore().collection('users').doc(currentUser.uid);
                     await userRef.set(cloudData); // 存主檔
 
-                    // 存圖片小卡
-                    if (imagesToSave.length > 0) {
+                    // 分批寫入/刪除圖片小卡（每批最多 400 筆，避免超過 Firestore 500 筆上限）
+                    const ops = [
+                        ...imagesToSave.map(img => ({ type: 'set', id: img.id, image: img.image })),
+                        ...imagesToDelete.map(id => ({ type: 'delete', id }))
+                    ];
+                    const CHUNK_SIZE = 400;
+                    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
                         const batch = firebase.firestore().batch();
-                        imagesToSave.forEach(img => {
-                            const imgRef = userRef.collection('images').doc(img.id);
-                            batch.set(imgRef, { image: img.image });
+                        ops.slice(i, i + CHUNK_SIZE).forEach(op => {
+                            const imgRef = userRef.collection('images').doc(op.id);
+                            if (op.type === 'set') {
+                                batch.set(imgRef, { image: op.image });
+                            } else {
+                                batch.delete(imgRef);
+                            }
                         });
                         await batch.commit();
                     }
@@ -737,12 +824,16 @@
         }
 
         // --- 購物系統 ---
+        let replaceImageIndex = null;
+
         function openShoppingModal(editId = null) {
             document.getElementById('shopping-modal').classList.remove('opacity-0', 'pointer-events-none');
             document.getElementById('shopping-modal').children[0].classList.remove('translate-y-full');
             
             const titleEl = document.getElementById('shopping-modal-title');
             const submitBtn = document.getElementById('shop-submit-btn');
+            replaceImageIndex = null;
+            document.getElementById('shop-image-input').value = '';
             
             if (editId) {
                 // 編輯模式
@@ -756,16 +847,7 @@
                 document.getElementById('shop-title').value = item.title;
                 document.getElementById('shop-note').value = item.note || '';
                 
-                tempBase64Image = item.image || '';
-                
-                if (item.image) {
-                    document.getElementById('image-preview').src = item.image;
-                    document.getElementById('image-preview-container').classList.remove('hidden');
-                    document.getElementById('image-upload-prompt').classList.add('hidden');
-                } else {
-                    document.getElementById('image-preview-container').classList.add('hidden');
-                    document.getElementById('image-upload-prompt').classList.remove('hidden');
-                }
+                tempImages = [...getItemImages(item)];
             } else {
                 // 新增模式
                 titleEl.innerHTML = '<i data-lucide="shopping-bag" class="w-6 h-6 text-brand-500"></i> 新增商品';
@@ -774,12 +856,9 @@
                 document.getElementById('shop-id').value = '';
                 document.getElementById('shop-title').value = '';
                 document.getElementById('shop-note').value = '';
-                tempBase64Image = '';
-                
-                document.getElementById('image-preview-container').classList.add('hidden');
-                document.getElementById('image-upload-prompt').classList.remove('hidden');
-                document.getElementById('shop-image-input').value = '';
+                tempImages = [];
             }
+            renderTempImagesPreview();
             safeCreateIcons();
         }
 
@@ -788,39 +867,158 @@
             document.getElementById('shopping-modal').children[0].classList.add('translate-y-full');
         }
 
-        // 🟢 修復照片模糊的問題
-        function handleImageSelect(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(evt) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width, height = img.height;
-                    
-                    // 【畫質優化】將最大解析度限制提升到 1024 (原本是 400)
-                    const maxDim = 1024; 
-                    if (width > height && width > maxDim) { height *= maxDim / width; width = maxDim; } 
-                    else if (height > maxDim) { width *= maxDim / height; height = maxDim; }
-                    
-                    canvas.width = width; canvas.height = height;
-                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                    
-                    // 【畫質優化】將壓縮品質提升到 0.85 (原本是 0.6)
-                    tempBase64Image = canvas.toDataURL('image/jpeg', 0.85); 
-                    
-                    document.getElementById('image-preview').src = tempBase64Image;
-                    document.getElementById('image-preview-container').classList.remove('hidden');
-                    document.getElementById('image-upload-prompt').classList.add('hidden');
+        function triggerImageUpload(indexToReplace = null) {
+            const input = document.getElementById('shop-image-input');
+            if (!input) return;
+            replaceImageIndex = indexToReplace;
+            input.multiple = (indexToReplace === null);
+            input.value = '';
+            input.click();
+        }
+
+        function removeTempImage(index) {
+            tempImages.splice(index, 1);
+            renderTempImagesPreview();
+        }
+
+        function renderTempImagesPreview() {
+            const promptEl = document.getElementById('image-upload-prompt');
+            const gridEl = document.getElementById('image-preview-grid');
+            const badgeEl = document.getElementById('image-count-badge');
+            if (!promptEl || !gridEl) return;
+
+            if (badgeEl) {
+                badgeEl.textContent = `${tempImages.length} / ${MAX_SHOPPING_IMAGES} 張`;
+                badgeEl.className = tempImages.length > 0
+                    ? 'text-xs font-bold text-brand-600'
+                    : 'text-xs font-bold text-slate-400';
+            }
+
+            if (tempImages.length === 0) {
+                promptEl.classList.remove('hidden');
+                gridEl.classList.add('hidden');
+                gridEl.innerHTML = '';
+                safeCreateIcons();
+                return;
+            }
+
+            promptEl.classList.add('hidden');
+            gridEl.classList.remove('hidden');
+
+            let html = tempImages.map((src, idx) => `
+                <div onclick="triggerImageUpload(${idx})" class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer group shadow-sm">
+                    <img src="${src}" alt="商品預覽 ${idx + 1}" class="w-full h-full object-cover">
+                    <span class="absolute top-1.5 left-1.5 bg-black/60 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">圖 ${idx + 1}</span>
+                    <button type="button" onclick="event.stopPropagation(); removeTempImage(${idx})" class="absolute top-1.5 right-1.5 bg-black/60 hover:bg-rose-500 text-white p-1 rounded-full transition" title="移除照片">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <div class="absolute inset-x-0 bottom-0 bg-black/45 text-white text-[11px] font-bold text-center py-1 opacity-90 group-hover:bg-brand-600/80 transition">點擊更換</div>
+                </div>
+            `).join('');
+
+            if (tempImages.length < MAX_SHOPPING_IMAGES) {
+                html += `
+                    <button type="button" onclick="triggerImageUpload()" class="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-1.5 text-slate-500 hover:text-brand-600 transition">
+                        <i data-lucide="plus" class="w-7 h-7"></i>
+                        <span class="text-xs font-bold">新增第 ${tempImages.length + 1} 張</span>
+                    </button>
+                `;
+            }
+
+            gridEl.innerHTML = html;
+            safeCreateIcons();
+        }
+
+        // 🟢 高畫質圖片壓縮
+        function compressImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width, height = img.height;
+
+                        // 【畫質優化】最大解析度限制 1024
+                        const maxDim = 1024;
+                        if (width > height && width > maxDim) { height *= maxDim / width; width = maxDim; }
+                        else if (height > maxDim) { width *= maxDim / height; height = maxDim; }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+
+                        // 【畫質優化】壓縮品質 0.85
+                        resolve(canvas.toDataURL('image/jpeg', 0.85));
+                    };
+                    img.onerror = reject;
+                    img.src = evt.target.result;
                 };
-                img.src = evt.target.result;
-            };
-            reader.readAsDataURL(file);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleImageSelect(e) {
+            const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
+            e.target.value = '';
+            if (files.length === 0) {
+                replaceImageIndex = null;
+                return;
+            }
+
+            const targetReplaceIdx = replaceImageIndex;
+            replaceImageIndex = null;
+
+            let filesToProcess = files;
+            if (targetReplaceIdx !== null) {
+                filesToProcess = files.slice(0, 1);
+            } else {
+                const remaining = MAX_SHOPPING_IMAGES - tempImages.length;
+                if (remaining <= 0) {
+                    showToast(`最多可上傳 ${MAX_SHOPPING_IMAGES} 張照片`);
+                    return;
+                }
+                if (files.length > remaining) {
+                    filesToProcess = files.slice(0, remaining);
+                    showToast(`最多可上傳 ${MAX_SHOPPING_IMAGES} 張照片，已自動選取前 ${remaining} 張`);
+                }
+            }
+
+            isProcessingImages = true;
+            const submitBtn = document.getElementById('shop-submit-btn');
+            const originalBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '圖片壓縮中...';
+            }
+
+            try {
+                const compressedList = await Promise.all(filesToProcess.map(compressImageFile));
+                if (targetReplaceIdx !== null) {
+                    tempImages[targetReplaceIdx] = compressedList[0];
+                } else {
+                    tempImages = tempImages.concat(compressedList).slice(0, MAX_SHOPPING_IMAGES);
+                }
+                renderTempImagesPreview();
+            } catch (err) {
+                console.error('圖片處理失敗', err);
+                showToast('圖片讀取失敗，請重試');
+            } finally {
+                isProcessingImages = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalBtnText;
+                }
+            }
         }
 
         function handleShoppingSubmit(e) {
             e.preventDefault();
+            if (isProcessingImages) {
+                showToast('圖片壓縮中，請稍候...');
+                return;
+            }
             const idInput = document.getElementById('shop-id');
             const titleInput = document.getElementById('shop-title');
             const noteInput = document.getElementById('shop-note');
@@ -831,13 +1029,16 @@
             
             if (!title) return;
 
+            const savedImages = tempImages.slice(0, MAX_SHOPPING_IMAGES);
+
             if (id) {
                 // 編輯現有商品
                 const idx = appData.shopping.findIndex(i => i.id === id);
                 if (idx !== -1) {
                     appData.shopping[idx].title = title;
                     appData.shopping[idx].note = note;
-                    appData.shopping[idx].image = tempBase64Image;
+                    appData.shopping[idx].images = savedImages;
+                    appData.shopping[idx].image = savedImages[0] || '';
                     showToast('已修改商品資訊');
                 }
             } else {
@@ -846,7 +1047,8 @@
                     id: 's_' + Date.now(), 
                     title: title, 
                     note: note, 
-                    image: tempBase64Image, 
+                    images: savedImages,
+                    image: savedImages[0] || '', 
                     purchased: false 
                 });
                 showToast('已新增購物項目');
@@ -865,7 +1067,9 @@
             appData.shopping = appData.shopping.filter(i => i.id !== id); 
             await saveData(); 
             if (isFirebaseReady && currentUser) {
-                firebase.firestore().collection('users').doc(currentUser.uid).collection('images').doc(id).delete().catch(e => console.log(e));
+                const imagesCol = firebase.firestore().collection('users').doc(currentUser.uid).collection('images');
+                imagesCol.doc(id).delete().catch(e => console.log(e));
+                imagesCol.doc(`${id}_1`).delete().catch(e => console.log(e));
             }
             showToast('已刪除商品');
         }
@@ -878,11 +1082,30 @@
             if (appData.shopping.length === 0) { gridEl.innerHTML = ''; emptyEl.classList.remove('hidden'); return; } 
             else emptyEl.classList.add('hidden');
 
-            gridEl.innerHTML = appData.shopping.map(item => `
+            gridEl.innerHTML = appData.shopping.map(item => {
+                const images = getItemImages(item);
+                let mediaHtml = '';
+                if (images.length === 0) {
+                    mediaHtml = `<div class="w-full h-full flex flex-col items-center justify-center text-slate-300"><i data-lucide="image-off" class="w-10 h-10 mb-2"></i><span class="text-xs font-bold">無圖片</span></div>`;
+                } else if (images.length === 1) {
+                    mediaHtml = `<img src="${images[0]}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover cursor-pointer hover:scale-105 transition duration-300" onclick="viewItemImages('${item.id}', 0)">`;
+                } else {
+                    mediaHtml = `
+                        <div class="grid grid-cols-2 gap-0.5 w-full h-full bg-white">
+                            <img src="${images[0]}" alt="${escapeHtml(item.title)} 照片 1" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition" onclick="viewItemImages('${item.id}', 0)">
+                            <img src="${images[1]}" alt="${escapeHtml(item.title)} 照片 2" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition" onclick="viewItemImages('${item.id}', 1)">
+                        </div>
+                        <div class="absolute bottom-2 right-2 bg-black/65 text-white text-[11px] font-bold px-2 py-0.5 rounded-full pointer-events-none flex items-center gap-1">
+                            <i data-lucide="images" class="w-3 h-3"></i> ${images.length}張
+                        </div>
+                    `;
+                }
+
+                return `
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition ${item.purchased ? 'opacity-60 bg-slate-50' : ''}">
                     <div>
                         <div class="relative w-full aspect-square bg-slate-100 overflow-hidden group">
-                            ${item.image ? `<img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover cursor-pointer hover:scale-105 transition duration-300" onclick="viewImage('${item.image}', '${escapeHtml(item.title)}')">` : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-300"><i data-lucide="image-off" class="w-10 h-10 mb-2"></i><span class="text-xs font-bold">無圖片</span></div>`}
+                            ${mediaHtml}
                             ${item.purchased ? `<div class="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> 已購買</div>` : ''}
                         </div>
                         <div class="p-3.5">
@@ -902,7 +1125,8 @@
                         </button>
                     </div>
                 </div>
-            `).join('');
+                `;
+            }).join('');
             safeCreateIcons();
         }
 
@@ -932,13 +1156,97 @@
             }
         }
 
-        function viewImage(src, title) {
-            document.getElementById('modal-img').src = src; 
-            document.getElementById('modal-img-title').textContent = title;
+        function viewItemImages(itemId, startIndex = 0) {
+            const item = appData.shopping.find(i => i.id === itemId);
+            if (!item) return;
+            const images = getItemImages(item);
+            if (images.length === 0) return;
+
+            viewerState = {
+                images,
+                index: Math.max(0, Math.min(startIndex, images.length - 1)),
+                title: item.title || ''
+            };
+            renderViewerImage();
             document.getElementById('image-modal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function viewImage(src, title) {
+            if (!src) return;
+            viewerState = { images: [src], index: 0, title: title || '' };
+            renderViewerImage();
+            document.getElementById('image-modal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function renderViewerImage() {
+            const { images, index, title } = viewerState;
+            if (!images.length) return;
+
+            document.getElementById('modal-img').src = images[index];
+            document.getElementById('modal-img-title').textContent = images.length > 1
+                ? `${title} (${index + 1} / ${images.length})`
+                : title;
+
+            const prevBtn = document.getElementById('modal-prev-btn');
+            const nextBtn = document.getElementById('modal-next-btn');
+            const controlsEl = document.getElementById('modal-img-controls');
+
+            if (images.length > 1) {
+                prevBtn.classList.remove('hidden');
+                nextBtn.classList.remove('hidden');
+                controlsEl.classList.remove('hidden');
+                controlsEl.innerHTML = images.map((src, idx) => `
+                    <button type="button" onclick="selectViewerImage(${idx})" class="px-3 py-1.5 rounded-full text-xs font-bold transition ${idx === index ? 'bg-brand-500 text-white shadow' : 'bg-white/15 text-white/80 hover:bg-white/25'}">
+                        照片 ${idx + 1}
+                    </button>
+                `).join('');
+            } else {
+                prevBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                controlsEl.classList.add('hidden');
+                controlsEl.innerHTML = '';
+            }
+            safeCreateIcons();
+        }
+
+        function stepViewerImage(delta) {
+            if (viewerState.images.length <= 1) return;
+            viewerState.index = (viewerState.index + delta + viewerState.images.length) % viewerState.images.length;
+            renderViewerImage();
+        }
+
+        function selectViewerImage(idx) {
+            if (idx < 0 || idx >= viewerState.images.length) return;
+            viewerState.index = idx;
+            renderViewerImage();
         }
         
         function closeImageModal() { document.getElementById('image-modal').classList.add('opacity-0', 'pointer-events-none'); }
+
+        // 支援鍵盤左右鍵切換與 Esc 關閉預覽、手機左右滑動切換
+        document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('image-modal');
+            if (!modal || modal.classList.contains('pointer-events-none')) return;
+            if (e.key === 'Escape') closeImageModal();
+            else if (e.key === 'ArrowLeft') stepViewerImage(-1);
+            else if (e.key === 'ArrowRight') stepViewerImage(1);
+        });
+
+        let touchStartX = 0;
+        document.addEventListener('DOMContentLoaded', () => {
+            const modalImg = document.getElementById('modal-img');
+            if (modalImg) {
+                modalImg.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].screenX;
+                }, { passive: true });
+                modalImg.addEventListener('touchend', (e) => {
+                    const diff = e.changedTouches[0].screenX - touchStartX;
+                    if (Math.abs(diff) > 40) {
+                        stepViewerImage(diff > 0 ? -1 : 1);
+                    }
+                }, { passive: true });
+            }
+        });
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
